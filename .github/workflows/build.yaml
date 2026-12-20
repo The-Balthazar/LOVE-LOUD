@@ -6,9 +6,6 @@
 
 name: Build
 
-env:
-  GH_TOKEN: ${{ github.token }}
-
 on:
   workflow_dispatch:
   push:
@@ -17,9 +14,7 @@ on:
 
 jobs:
   windows:
-    # Available tooling on this image:
-    # - https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md
-    runs-on: ubuntu-latest
+    runs-on: windows-2025
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,48 +22,47 @@ jobs:
           path: repository
           fetch-depth: 1
 
-      # https://cli.github.com/manual/gh_run_download
-      # TODO: determine run number dynamically OR use a valid release version in the future
-      # TODO: cache it perhaps for now
-      - name: Retrieve latest version of Love2D (12.0+)
-        shell: bash
+      # These source revisions produced the LÖVE 12.0 Windows x64 build in upstream run 50546067805.
+      - name: Checkout LÖVE dependencies
+        uses: actions/checkout@v4
+        with:
+          repository: love2d/megasource
+          ref: 14937cda16712142223af85301d261153a35719b
+          path: megasource
+          persist-credentials: false
+
+      - name: Checkout LÖVE
+        uses: actions/checkout@v4
+        with:
+          repository: love2d/love
+          ref: ad0304f286a863108f69afe32f60f230ffe6eaf2
+          path: megasource/libs/love
+          persist-credentials: false
+
+      - name: Build LÖVE 12.0 (x64)
+        shell: pwsh
         run: |
-          gh run download 12266724714 --repo "https://github.com/love2d/love" --name "love-windows-x64"
+          $PSNativeCommandUseErrorActionPreference = $true
+          # Keep the runner's Strawberry Perl toolchain out of CMake's compiler and dependency search.
+          $env:Path = ($env:Path -split ';' | Where-Object { $_ -notmatch '(?i)[\\/]Strawberry(?:[\\/]|$)' }) -join ';'
+          cmake -S megasource -B build -A x64 --install-prefix "$env:GITHUB_WORKSPACE/binaries"
+          cmake --build build --config Release --target install --parallel 3
 
-      # https://linux.die.net/man/1/unzip
-      - name: Extract the binaries
-        shell: bash
-        run: |
-          unzip "love-12.0-win64.zip" -d "binaries"
-
-          # Remove the intermediate folder
-          mv binaries/love-12.0-win64/* binaries
-          rm -d binaries/love-12.0-win64
-
-      # https://linux.die.net/man/1/zip
-      - name: Zip source and rename
-        shell: bash
+      - name: Bundle launcher source
+        shell: pwsh
         working-directory: repository/src
         run: |
-          zip -r build.zip .
-          mv build.zip ../../build.love
+          [IO.Compression.ZipFile]::CreateFromDirectory($PWD.Path, "$env:GITHUB_WORKSPACE/build.love")
 
       # https://love2d.org/wiki/Game_Distribution
       - name: Append source to executable
-        shell: bash
-        run: |
-          cat "binaries/love.exe" "build.love" > "binaries/LOVE-LOUD.exe"
+        shell: cmd
+        run: copy /b "binaries\love.exe"+"build.love" "binaries\LOVE-LOUD.exe"
 
       - name: Clean up the binaries folder
+        shell: pwsh
         working-directory: binaries
-        shell: bash
-        run: |
-          rm "love.exe"
-          rm "changes.txt"
-          rm "readme.txt"
-          rm "game.ico"
-          rm "love.ico"
-          rm "lovec.exe"
+        run: Remove-Item -LiteralPath love.exe, changes.txt, readme.txt, game.ico, love.ico, lovec.exe
 
       - name: Upload the binaries
         uses: actions/upload-artifact@v4
