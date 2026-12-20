@@ -17,17 +17,24 @@ function saveUserConfig()
 end
 
 function loadUpdatedLauncher(arg, argUnparsed)
-    local feedback = love.thread.getChannel'log'
-    if love.filesystem.getInfo'loud.love' and love.filesystem.mount('loud.love', '') then
-        -- LuaJIT's FFI must stay loaded when reinitializing the same Lua state.
-        for moduleName in pairs(package.loaded) do
-            if moduleName~='ffi' then package.loaded[moduleName] = nil end
-        end
-        love.conf = nil
-        love.init()
-        love.load(arg, argUnparsed, true)
-        return true
+    local launcherVersion = require'utils.launcherVersion'
+    local bundledVersion = launcherVersion.read()
+    if not bundledVersion or not love.filesystem.mount('loud.love', '') then return end
+
+    -- A cache without version metadata falls through to the bundled version.
+    if not launcherVersion.isNewer(launcherVersion.read(), bundledVersion) then
+        assert(love.filesystem.unmount('loud.love'), 'Could not unmount the outdated launcher update.')
+        return
     end
+
+    -- LuaJIT's FFI must stay loaded when reinitializing the same Lua state.
+    for moduleName in pairs(package.loaded) do
+        if moduleName~='ffi' then package.loaded[moduleName] = nil end
+    end
+    love.conf = nil
+    love.init()
+    love.load(arg, argUnparsed, true)
+    return true
 end
 
 function forEachFile(path, fun)

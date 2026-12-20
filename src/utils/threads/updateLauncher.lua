@@ -1,3 +1,7 @@
+local launcherVersion = require'utils.launcherVersion'
+local currentVersion = launcherVersion.read()
+if not currentVersion then return end
+
 local repo = 'The-Balthazar/LOVE-LOUD'
 local headers = {headers = {['user-agent']='LOVE-LOUD'}}
 local feedback = love.thread.getChannel'log'
@@ -11,16 +15,16 @@ end
 
 local zipball_url = body:match('"zipball_url"%s*:%s*(%b"")%s*,')
 local update_id = body:match('"url"%s*:%s*"https://api.github.com/repos/'..repo:gsub('-', '.')..'/releases/(%d*)"')
-local tag_name = body:match('"tag_name"%s*:%s*(%b"")%s*,')
+local latestVersion = launcherVersion.parse(body:match('"tag_name"%s*:%s*"([^"]+)"'))
 local changes = body:match('"body"%s*:%s*(%b"")%s*')
-if not (update_id and zipball_url) then
+if not (update_id and zipball_url and latestVersion) then
     feedback:push{{0.7, 0, 0.3}, 'LÖVE-LOUD update response parse fail\n'}
     feedback:push{'weblink', 'https://github.com/The-Balthazar/LOVE-LOUD/releases/latest', 'Manual download'}
     return
 end
 
-if love.filesystem.read('string', 'version')==update_id then
-    feedback:push{{1,1,1}, 'LÖVE-LOUD client is up to date: ', {0, 0.4, 0.7}, tag_name:sub(2, -2), '\n'}
+if not launcherVersion.isNewer(latestVersion, currentVersion) then
+    feedback:push{{1,1,1}, 'LÖVE-LOUD client is up to date: ', {0, 0.4, 0.7}, currentVersion.tag, '\n'}
     feedback:push{'weblink', 'https://github.com/The-Balthazar/LOVE-LOUD/releases/latest', 'Full release info'}
     return
 end
@@ -52,7 +56,19 @@ local tempArchive = tempName..'.zip'
 love.filesystem.write(tempArchive, body)
 love.filesystem.mount(tempArchive, tempName)
 
-local srcPath = tempName..'/'..love.filesystem.getDirectoryItems(tempName)[1]..'/src'
+local function removeTempArchive()
+    love.filesystem.unmount(tempArchive)
+    love.filesystem.remove(tempArchive)
+end
+
+local archiveRoot = love.filesystem.getDirectoryItems(tempName)[1]
+local srcPath = archiveRoot and tempName..'/'..archiveRoot..'/src'
+local archiveVersion = srcPath and launcherVersion.read(srcPath)
+if not archiveVersion or archiveVersion.tag~=latestVersion.tag then
+    removeTempArchive()
+    feedback:push{{0.7, 0, 0.3}, 'Downloaded launcher version must match the release tag ', latestVersion.tag, '\n'}
+    return
+end
 
 local zipData, zipDir, offset, dirLength = {}, {}, 0, 0
 local folderData = love.data.pack('string', '<I2I2I4I2I2 I8I8I8', 10, 32, 0, 1, 24, 0, 0, 0)
@@ -100,17 +116,21 @@ local footer = love.data.pack('string', '<c4I2I2 I2I2 I4I4 I2',
     0
 )
 
-love.filesystem.write('loud.love', table.concat{
+local saved, message = love.filesystem.write('loud.love', table.concat{
     table.concat(zipData),
     table.concat(zipDir),
     footer
 })
 
+removeTempArchive()
+if not saved then
+    feedback:push{{0.7, 0, 0.3}, 'Could not save the launcher update: ', message, '\n'}
+    return
+end
+-- Older launchers sharing this save directory use the release ID.
 love.filesystem.write('version', update_id)
-love.filesystem.unmount(tempArchive)
-love.filesystem.remove(tempArchive)
 
-feedback:push{{1, 0.6, 0.3}, 'Restart LÖVE-LOUD to apply the update: ', {0.7,0.0,0.3}, tag_name:sub(2, -2), '\n'}
+feedback:push{{1, 0.6, 0.3}, 'Restart LÖVE-LOUD to apply the update: ', {0.7,0.0,0.3}, latestVersion.tag, '\n'}
 
 if changes then
     changes = loadstring('return '..changes)()
