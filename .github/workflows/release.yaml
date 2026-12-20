@@ -1,0 +1,42 @@
+name: Draft launcher release
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_tag:
+        description: Optional tag to check against src/launcher-version
+        type: string
+
+jobs:
+  draft:
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Draft release from launcher version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_TAG: ${{ inputs.expected_tag }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $commit = $env:GITHUB_SHA
+          $tag = (git show "${commit}:src/launcher-version" | Out-String).TrimEnd()
+          if ($tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            throw "Expected src/launcher-version in $commit to contain a tag like v0.9.40."
+          }
+          if ($env:EXPECTED_TAG -and $env:EXPECTED_TAG -cne $tag) {
+            throw "Requested tag $env:EXPECTED_TAG does not match src/launcher-version ($tag)."
+          }
+
+          $tagRef = "refs/tags/$tag"
+          # The peeled ref sorts last for an annotated tag and points to the commit.
+          $remoteRefs = git ls-remote --sort=refname origin $tagRef "${tagRef}^{}"
+          $remoteTag = $remoteRefs | Select-Object -Last 1
+          if ($remoteTag -and ($remoteTag -split '\s+', 2)[0] -ne $commit) {
+            throw "Tag $tag already points to a different commit. Update src/launcher-version before releasing."
+          }
+
+          gh release create $tag --repo $env:GITHUB_REPOSITORY --target $commit --draft --generate-notes
