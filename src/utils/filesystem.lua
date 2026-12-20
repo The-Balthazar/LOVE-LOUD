@@ -19,8 +19,9 @@ end
 function loadUpdatedLauncher(arg, argUnparsed)
     local feedback = love.thread.getChannel'log'
     if love.filesystem.getInfo'loud.love' and love.filesystem.mount('loud.love', '') then
-        for k, v in pairs(package.loaded) do
-            package.loaded[k] = nil
+        -- LuaJIT's FFI must stay loaded when reinitializing the same Lua state.
+        for moduleName in pairs(package.loaded) do
+            if moduleName~='ffi' then package.loaded[moduleName] = nil end
         end
         love.conf = nil
         love.init()
