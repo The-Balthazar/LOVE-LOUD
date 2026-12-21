@@ -726,8 +726,8 @@ return {
         if not exeFound then
             love.graphics.draw(pathImage, 50*scale, 50*scale, 0, scale, scale)
             love.graphics.printf(
-                'Put the launcher files in a new folder inside your game folder (like this ^), or directly in the game folder.',
-                50*scale, 503*scale, 250, 'left', 0, scale, scale
+                '^  Install directory should look something like one of these  ^',
+                50*scale, 503*scale, 442, 'center', 0, scale, scale
             )
         end
     end,
