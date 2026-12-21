@@ -19,7 +19,7 @@ function love.load(arg, argUnparsed, updated)
     love.thread.newThread'utils/threads/updateLauncher.lua':start()
     love.resize(love.graphics.getDimensions())
     if love.filesystem.isFused() then
-        assert(love.filesystem.mountFullPath(love.filesystem.getSourceBaseDirectory(), 'SCFA', 'readwrite', true), "Failed to mount game folder with write permissions.")
+        assert(mountGameFolder())
     end
     love.thread.newThread'utils/threads/checkLastLog.lua':start()
 end

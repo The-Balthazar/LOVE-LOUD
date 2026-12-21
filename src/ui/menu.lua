@@ -6,7 +6,7 @@ local todo = 0
 local updating, launching, allStarted
 
 local writePath = love.filesystem.isFused() and 'SCFA/LOUD/' or ''
-local exeFound = love.filesystem.getInfo('SCFA/bin/SupremeCommander.exe') and 'bin/SupremeCommander.exe' or love.filesystem.getInfo('SCFA/bin/ForgedAlliance.exe') and 'bin/ForgedAlliance.exe'
+local exeFound, gameFolder = getGameInstall()
 local initPath = writePath..'bin/LoudDataPath.lua'
 
 function updateLoudDataPath()
@@ -189,7 +189,7 @@ return {
                 self.inactive = true
                 self.text = 'Launching'
                 launching = true
-                osCall(exeFound, '/log "LOUD\\bin\\LOUD.log" /init "..\\LOUD\\bin\\LoudDataPath.lua"')
+                osCall(exeFound, '/log "LOUD\\bin\\LOUD.log" /init "..\\LOUD\\bin\\LoudDataPath.lua"', gameFolder)
                 os.exit()
             end,
             update = function(self, UI, delta)
@@ -725,7 +725,10 @@ return {
         end
         if not exeFound then
             love.graphics.draw(pathImage, 50*scale, 50*scale, 0, scale, scale)
-            love.graphics.printf('Install directory should look like this ^', 50*scale, 503*scale, 250, 'left', 0, scale, scale)
+            love.graphics.printf(
+                'Put the launcher files in a new folder inside your game folder (like this ^), or directly in the game folder.',
+                50*scale, 503*scale, 250, 'left', 0, scale, scale
+            )
         end
     end,
 }

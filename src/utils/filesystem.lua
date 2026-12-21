@@ -16,6 +16,48 @@ function saveUserConfig()
     saveFileData('userConfig', userConfig)
 end
 
+local gameMount = 'SCFA'
+local gameFolder = '.' -- Relative to the launcher, because os.execute can't handle every character a full path might contain.
+
+local function findGameExe()
+    for _, path in ipairs{'bin/SupremeCommander.exe', 'bin/ForgedAlliance.exe'} do
+        if love.filesystem.getInfo(gameMount..'/'..path, 'file') then return path end
+    end
+end
+
+function getGameInstall()
+    return findGameExe(), gameFolder
+end
+
+-- Mounts the game folder as SCFA. The launcher can be in the game folder, or in a folder directly inside it.
+function mountGameFolder()
+    local function mount(path, permissions)
+        return love.filesystem.mountFullPath(path, gameMount, permissions, true)
+    end
+    local launcherPath = love.filesystem.getSourceBaseDirectory():gsub('[/\\]$', '')..'/'
+    local parentPath = launcherPath:match'^(.*[/\\])[^/\\]+[/\\]$'
+
+    local folder = launcherPath
+    for _, path in ipairs{launcherPath, parentPath} do
+        if mount(path, 'read') then
+            local exe = findGameExe()
+            if not love.filesystem.unmountFullPath(path) then
+                return false, 'Could not unmount game folder after checking for the executable: '..path
+            end
+            if exe then
+                folder = path
+                gameFolder = path==parentPath and '..' or '.'
+                break
+            end
+        end
+    end
+
+    if not mount(folder, 'readwrite') then
+        return false, 'Could not mount game folder with write permissions: '..folder
+    end
+    return true
+end
+
 function loadUpdatedLauncher(arg, argUnparsed)
     local feedback = love.thread.getChannel'log'
     if love.filesystem.getInfo'loud.love' and love.filesystem.mount('loud.love', '') then
