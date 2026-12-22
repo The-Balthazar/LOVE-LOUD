@@ -144,6 +144,9 @@ function love.textinput(...)
 end
 
 function love.filedropped(file)
+    if file:getFilename():lower():find'%.exe$' then
+        return setLaunchExe(file:getFilename())
+    end
     love.thread.getChannel'log':push''
 	require'utils.debug'.logAnalyse(file, userConfig.showLogAnalysisDetail)
 end
