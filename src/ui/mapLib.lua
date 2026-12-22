@@ -17,6 +17,7 @@ local seton = love.graphics.newImage'graphics/map.png'
 local throbber = love.graphics.newImage'graphics/throbber.png'
 local folderIcon = love.graphics.newImage'graphics/folder.png'
 local feedback = love.thread.getChannel'log'
+local textField = require'ui.elements.textfield'
 
 local scroll = 0
 local entriesPerRow = 9
@@ -135,18 +136,10 @@ end
 
 local searchFilterKey, searchButton, searchFilterButtons = 'name'
 
-local function deselectSearch()
-    if type(searchButton.text)=='table' then
-        searchButton.text = searchButton.searchText[2]
-        love.keyboard.setTextInput(false)
-        return true
-    end
-end
-
 local function updateFiltered()
     if not mapsDataUnfiltered then mapsDataUnfiltered = mapsData end
     mapsData = {}
-    local searchFilter = searchButton.searchText and searchButton.searchText[2] and searchButton.searchText[2]~='' and searchButton.searchText[2]
+    local searchFilter = searchButton.value~='' and searchButton.value
     for i, map in ipairs(mapsDataUnfiltered) do
         if  (not next(filtersSet.sizes) or filtersSet.sizes[map.size])
         and (not next(filtersSet.players) or filtersSet.players[map.players])
@@ -159,10 +152,8 @@ local function updateFiltered()
     updateGridValues()
 end
 
-local searchIndicatorBlinkTimer
-
-searchButton = require'ui.elements.button'{
-    text = 'Search',
+searchButton = textField.new{
+    placeholder = 'Search',
     icon = love.graphics.newImage'graphics/search.png',
     posXN = 0,
     posYN = 0,
@@ -172,16 +163,8 @@ searchButton = require'ui.elements.button'{
     offsetYP = 35,
     widthBase = 150,
     heightBase = 30,
-    onPress = function(self, UI)
-        searchIndicatorBlinkTimer = love.timer.getTime()
-        self.text = self.searchText or {{1,1,1}, '', {1,1,1,1}, '|'}
-        self.searchText = self.text
-        love.keyboard.setTextInput(true)
-    end,
-    update = function(self, UI)
-        if searchIndicatorBlinkTimer and type(self.text)=='table' then
-            self.text[3][4] = math.floor((love.timer.getTime()-searchIndicatorBlinkTimer-1)%2)
-        end
+    onChange = function(self)
+        pcall(updateFiltered)
     end,
 }
 
@@ -311,37 +294,8 @@ return {
             ]]:start()
         end
     end,
-    keypressed = function(self, key, ...)
-        local ctrl = (love.keyboard.isDown'lgui' or love.keyboard.isDown'lctrl')
-        if key=='escape' then
-            if deselectSearch() then
-                return true
-            end
-        elseif key=='backspace' and type(searchButton.text)=='table' and searchButton.text[2]~='' then
-            if ctrl then
-                local space = searchButton.text[2]:find' +[^ ]*$'
-                if space then
-                    searchButton.text[2] = searchButton.text[2]:sub(1, space-1)
-                else
-                    searchButton.text[2] = ''
-                end
-            else
-                searchButton.text[2] = searchButton.text[2]:sub(1, require'utf8'.offset(searchButton.text[2], -1)-1)
-                searchIndicatorBlinkTimer = love.timer.getTime()
-            end
-            pcall(updateFiltered)
-        elseif key=='v' and ctrl and type(searchButton.text)=='table' then
-            searchButton.text[2] = searchButton.text[2]..(love.system.getClipboardText() or '')
-            pcall(updateFiltered)
-        end
-    end,
-    textinput = function(self, t)
-        if type(searchButton.text)=='table' then
-            searchButton.text[2] = searchButton.text[2]..t
-            searchIndicatorBlinkTimer = love.timer.getTime()
-            pcall(updateFiltered)
-        end
-    end,
+    keypressed = textField.keypressed,
+    textinput = textField.textinput,
     update = function(self, delta)
         frameCount = frameCount+1
         getAndApplyLibraryData(self)
@@ -426,7 +380,7 @@ return {
         mouseHoverIndex = 1+mouseHoverX+(scroll+mouseHoverY)*entriesPerRow
     end,
     mousepressed = function(self, x, y, button, istouch, presses)
-        deselectSearch()
+        textField.mousepressed()
         if mouseOverScroll and not mousePressedOnScroll then
             mousePressedOnScroll = mouseOverScroll
         end
