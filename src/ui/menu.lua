@@ -20,6 +20,12 @@ local folderIcon = love.graphics.newImage'graphics/folder.png'
 local githubIcon = love.graphics.newImage'graphics/github.png'
 local pathImage = not exeFound and love.graphics.newImage'graphics/help/folder-dir.png'
 
+local textField = require'ui.elements.textfield'
+
+local function launchExeName(width)
+    return userConfig.launchExe and textField.fitText(userConfig.launchExe:match'[^/]*$', width)
+end
+
 menuActiveTab = 'config'
 local buttonUpColour = {0,22/255,38/255}
 
@@ -199,6 +205,9 @@ return {
             update = function(self, UI, delta)
                 if exeFound then
                     self.inactive = updating or ( (#files+todo+done)>0 and todo~=done )
+                    local exeName = launchExeName(self.widthBase)
+                    self.text = exeName and {{1,1,1}, 'Launch game\n', {0.44, 0.7, 0.9}, exeName} or 'Launch game'
+                    self.textHeight = exeName and 36
                 end
             end,
         },
