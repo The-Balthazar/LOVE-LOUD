@@ -58,8 +58,9 @@ end
 -- Returns the arguments for osCall. The game reads /log relative to the working folder, and /init relative to its exe.
 function getLaunchCommand()
     local exe = userConfig.launchExe
+    local extraArgs = userConfig.launchArgs and ' '..userConfig.launchArgs or ''
     if not exe then
-        return findGameExe(), '/log "LOUD\\bin\\LOUD.log" /init "..\\LOUD\\bin\\LoudDataPath.lua"', gameFolder
+        return findGameExe(), '/log "LOUD\\bin\\LOUD.log" /init "..\\LOUD\\bin\\LoudDataPath.lua"'..extraArgs, gameFolder
     end
     local folder, name = exe:match'^(.-)([^/]*)$'
     local pathToGame = gamePath
@@ -68,7 +69,7 @@ function getLaunchCommand()
         folder = gameFolder..'/'..folder
     end
     local loudBin = pathToGame:gsub('/', '\\')..'LOUD\\bin\\'
-    return './'..name, ('/log "%sLOUD.log" /init "%sLoudDataPath.lua"'):format(loudBin, loudBin), folder
+    return './'..name, ('/log "%sLOUD.log" /init "%sLoudDataPath.lua"'):format(loudBin, loudBin)..extraArgs, folder
 end
 
 -- Mounts the game folder as SCFA. The launcher can be in the game folder, or in a folder directly inside it.

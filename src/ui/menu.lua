@@ -127,6 +127,9 @@ return {
         logScrollOffset = math.min(math.max(-#log+1, logScrollOffset-y), 0)
         trimVisibleLog(self)
     end,
+    keypressed = textField.keypressed,
+    textinput = textField.textinput,
+    mousepressed = textField.mousepressed,
     update = function(self, delta)
         while feedback:peek() do
             local msg = feedback:pop()
@@ -451,6 +454,24 @@ return {
             end,
             update = function(self, UI, delta)
                 self.inactive = not userConfig.launchExe
+            end,
+        },
+        textField.new{
+            showIf = function(self, UI, delta) return menuActiveTab=='launch' end,
+            outlined = true,
+            value = userConfig.launchArgs,
+            placeholder = {{0.5,0.5,0.5}, 'Extra launch arguments'},
+            posXN = 1,
+            posYN = 1,
+            offsetXN = -0.5,
+            offsetXP = -50,
+            offsetYN = -0.5,
+            offsetYP = -50,
+            widthBase = 385,
+            heightBase = 30,
+            onChange = function(self)
+                userConfig.launchArgs = self.value~='' and self.value or nil
+                saveUserConfig()
             end,
         },
 
