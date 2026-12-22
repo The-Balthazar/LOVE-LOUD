@@ -1,7 +1,7 @@
 function osCall(call, options, folder)
     local OS = love.system.getOS()
     if OS=='Windows' then
-        os.execute('cd "'..folder..'" && start "" "'..call:gsub('/', '\\')..'" '..(options or ''))
+        os.execute('cd /d "'..folder:gsub('/', '\\')..'" && start "" "'..call:gsub('/', '\\')..'" '..(options or ''))
     elseif OS=='OS X' or OS=='Linux' then
         os.execute('chmod +x "'..call..'" '..(options or ''))
     end

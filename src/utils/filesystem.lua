@@ -18,6 +18,7 @@ end
 
 local gameMount = 'SCFA'
 local gameFolder = '.' -- Relative to the launcher, because os.execute can't handle every character a full path might contain.
+local gamePath = '' -- Full path to the game folder, ending with a slash.
 
 local function findGameExe()
     for _, path in ipairs{'bin/SupremeCommander.exe', 'bin/ForgedAlliance.exe'} do
@@ -26,7 +27,48 @@ local function findGameExe()
 end
 
 function getGameInstall()
-    return findGameExe(), gameFolder
+    return findGameExe()
+end
+
+local function isFullPath(path)
+    return path:find'^%a:/' or path:find'^/'
+end
+
+-- Sets the executable to launch instead of the game exe, or resets it when called without a path.
+function setLaunchExe(path)
+    local feedback = love.thread.getChannel'log'
+    if path then
+        path = path:gsub('\\', '/')
+        if path:sub(1, #gamePath):lower()==gamePath:lower() then
+            path = path:sub(#gamePath+1) -- Relative to the game folder, so it's still valid if the game moves.
+        end
+        local problem = path:find'^//' and 'network paths can\'t be used: '..path
+            or path:find'[\128-\255]' and 'its path has special characters: '..path
+            or isFullPath(path) and gamePath:find'[\128-\255]' and 'the game folder has special characters: '..gamePath
+        if problem then
+            feedback:push{{0.7, 0, 0.3}, 'Can\'t launch that executable: ', {1,1,1}, problem, '\n'}
+            return
+        end
+    end
+    userConfig.launchExe = path
+    saveUserConfig()
+    feedback:push{{0.8, 0.8, 0.8}, 'Launch executable set to ', path and path:match'[^/]*$' or 'the default game exe', '\n'}
+end
+
+-- Returns the arguments for osCall. The game reads /log relative to the working folder, and /init relative to its exe.
+function getLaunchCommand()
+    local exe = userConfig.launchExe
+    if not exe then
+        return findGameExe(), '/log "LOUD\\bin\\LOUD.log" /init "..\\LOUD\\bin\\LoudDataPath.lua"', gameFolder
+    end
+    local folder, name = exe:match'^(.-)([^/]*)$'
+    local pathToGame = gamePath
+    if not isFullPath(exe) then
+        pathToGame = folder:gsub('[^/]+', '..')
+        folder = gameFolder..'/'..folder
+    end
+    local loudBin = pathToGame:gsub('/', '\\')..'LOUD\\bin\\'
+    return './'..name, ('/log "%sLOUD.log" /init "%sLoudDataPath.lua"'):format(loudBin, loudBin), folder
 end
 
 -- Mounts the game folder as SCFA. The launcher can be in the game folder, or in a folder directly inside it.
@@ -52,6 +94,7 @@ function mountGameFolder()
         end
     end
 
+    gamePath = folder:gsub('\\', '/')
     if not mount(folder, 'readwrite') then
         return false, 'Could not mount game folder with write permissions: '..folder
     end

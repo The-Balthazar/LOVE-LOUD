@@ -6,7 +6,7 @@ local todo = 0
 local updating, launching, allStarted
 
 local writePath = love.filesystem.isFused() and 'SCFA/LOUD/' or ''
-local exeFound, gameFolder = getGameInstall()
+local exeFound = getGameInstall()
 local initPath = writePath..'bin/LoudDataPath.lua'
 
 function updateLoudDataPath()
@@ -186,10 +186,14 @@ return {
                 if updating then return end
                 if self.inactive then return end
                 if not love.filesystem.getInfo(initPath, 'file') then return love.thread.getChannel'log':push{{0.7, 0, 0.3}, 'LoudDataPath.lua not found:', {1,1,1}, ' Have you performed first update/install?', '\n'} end
+                local exe, args, folder = getLaunchCommand()
+                local exeFile = exe and io.open(folder..'/'..exe, 'rb')
+                if not exeFile then return feedback:push{{0.7, 0, 0.3}, 'Launch executable not found: ', {1,1,1}, userConfig.launchExe or exeFound, '\n'} end
+                exeFile:close()
                 self.inactive = true
                 self.text = 'Launching'
                 launching = true
-                osCall(exeFound, '/log "LOUD\\bin\\LOUD.log" /init "..\\LOUD\\bin\\LoudDataPath.lua"', gameFolder)
+                osCall(exe, args, folder)
                 os.exit()
             end,
             update = function(self, UI, delta)
