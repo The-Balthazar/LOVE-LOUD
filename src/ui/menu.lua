@@ -6,7 +6,7 @@ local todo = 0
 local updating, launching, allStarted
 
 local writePath = love.filesystem.isFused() and 'SCFA/LOUD/' or ''
-local exeFound = getGameInstall()
+local exeFound, gamePath = getGameInstall()
 local initPath = writePath..'bin/LoudDataPath.lua'
 
 function updateLoudDataPath()
@@ -24,6 +24,21 @@ local textField = require'ui.elements.textfield'
 
 local function launchExeName(width)
     return userConfig.launchExe and textField.fitText(userConfig.launchExe:match'[^/]*$', width)
+end
+
+local function chooseLaunchExe()
+    if not love.window.showFileDialog then -- Self-updates don't replace the runtime, so it can be too old for this.
+        feedback:push{{1, 0.6, 0.3}, 'Drag the .exe onto this window instead\n'}
+        return
+    end
+    love.window.showFileDialog('openfile', function(paths)
+        if paths[1] then setLaunchExe(paths[1]) end
+    end, {
+        title = 'Choose launch executable',
+        filters = {Executables = 'exe'},
+        defaultname = gamePath:gsub('/', '\\'), -- Windows ignores it with forward slashes.
+        attachtowindow = true,
+    })
 end
 
 menuActiveTab = 'config'
@@ -288,14 +303,31 @@ return {
         },
 
         require'ui.elements.button'{
+            text = 'Launch',
+            posXN = 1,
+            posYN = 1,
+            offsetXN = -0.5,
+            offsetXP = -349,
+            offsetYN = -0.5,
+            offsetYP = -125,
+            widthBase = 86,
+            heightBase = 30,
+            update = function(self, UI, delta)
+                self.inactive = menuActiveTab~='launch'
+            end,
+            onPress = function(self, UI)
+                menuActiveTab = 'launch'
+            end,
+        },
+        require'ui.elements.button'{
             text = 'Game config',
             posXN = 1,
             posYN = 1,
             offsetXN = -0.5,
-            offsetXP = -335,
+            offsetXP = -261,
             offsetYN = -0.5,
             offsetYP = -125,
-            widthBase = 100,
+            widthBase = 83,
             heightBase = 30,
             update = function(self, UI, delta)
                 self.inactive = menuActiveTab~='config'
@@ -309,10 +341,10 @@ return {
             posXN = 1,
             posYN = 1,
             offsetXN = -0.5,
-            offsetXP = -230,
+            offsetXP = -173,
             offsetYN = -0.5,
             offsetYP = -125,
-            widthBase = 100,
+            widthBase = 83,
             heightBase = 30,
             update = function(self, UI, delta)
                 self.inactive = menuActiveTab~='folders'
@@ -326,10 +358,10 @@ return {
             posXN = 1,
             posYN = 1,
             offsetXN = -0.5,
-            offsetXP = -125,
+            offsetXP = -85,
             offsetYN = -0.5,
             offsetYP = -125,
-            widthBase = 100,
+            widthBase = 83,
             heightBase = 30,
             update = function(self, UI, delta)
                 self.inactive = menuActiveTab~='links'
@@ -370,6 +402,55 @@ return {
                 love.graphics.setColor(buttonUpColour)
                 love.graphics.rectangle('fill', self.cornerX, self.cornerY, self.width, self.height)
                 love.graphics.setColor(1,1,1)
+            end,
+        },
+
+        require'ui.elements.button'{
+            showIf = function(self, UI, delta) return menuActiveTab=='launch' end,
+            posXN = 1,
+            posYN = 1,
+            offsetXN = -0.5,
+            offsetXP = -120,
+            offsetYN = -1.5,
+            offsetYP = -55,
+            widthBase = 315,
+            heightBase = 30,
+            onPress = chooseLaunchExe,
+            update = function(self, UI, delta)
+                self.inactive = not userConfig.launchExe
+                self.text = self.mouseOver and 'Choose launch executable' or launchExeName(self.widthBase) or 'Default game exe'
+            end,
+        },
+        require'ui.elements.button'{
+            showIf = function(self, UI, delta) return menuActiveTab=='launch' end,
+            posXN = 1,
+            posYN = 1,
+            offsetXN = -0.5,
+            offsetXP = -85,
+            offsetYN = -1.5,
+            offsetYP = -55,
+            widthBase = 30,
+            heightBase = 30,
+            icon = folderIcon,
+            onPress = chooseLaunchExe,
+        },
+        require'ui.elements.button'{
+            showIf = function(self, UI, delta) return menuActiveTab=='launch' end,
+            text = 'X',
+            posXN = 1,
+            posYN = 1,
+            offsetXN = -0.5,
+            offsetXP = -50,
+            offsetYN = -1.5,
+            offsetYP = -55,
+            widthBase = 30,
+            heightBase = 30,
+            onPress = function(self, UI)
+                if self.inactive then return end
+                setLaunchExe(nil)
+            end,
+            update = function(self, UI, delta)
+                self.inactive = not userConfig.launchExe
             end,
         },
 

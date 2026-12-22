@@ -27,7 +27,7 @@ local function findGameExe()
 end
 
 function getGameInstall()
-    return findGameExe()
+    return findGameExe(), gamePath
 end
 
 local function isFullPath(path)
